@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MP3 Cutter</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg:        #0e0e12;
+    --surface:   #17171f;
+    --surface2:  #1f1f2b;
+    --border:    #2a2a3a;
+    --accent:    #7c6af7;
+    --accent2:   #c084fc;
+    --green:     #34d399;
+    --red:       #f87171;
+    --amber:     #fbbf24;
+    --text:      #e2e2f0;
+    --muted:     #7a7a9a;
+    --radius:    12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 600px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -1px;
+  }
+  .tagline {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* Flow steps */
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+  .step-pill {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    transition: all 0.3s;
+  }
+  .step-pill.active {
+    background: rgba(124,106,247,0.15);
+    border-color: var(--accent);
+    color: var(--accent2);
+  }
+  .step-arr { color: var(--border); font-size: 0.75rem; }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .card-title {
+    font-size: 0.7rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title::before {
+    content: '';
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* Drop zone */
+  #drop-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 2.5rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+  }
+  #drop-zone:hover, #drop-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(124,106,247,0.05);
+  }
+  #drop-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon {
+    font-size: 2.5rem;
+    margin-bottom: 0.5rem;
+    display: block;
+  }
+  .drop-label {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .drop-label span { color: var(--accent2); }
+  #file-info {
+    display: none;
+    margin-top: 1rem;
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 0.82rem;
+    color: var(--text);
+    text-align: left;
+  }
+  #file-info .fname { font-weight: 600; color: var(--accent2); }
+  #file-info .fmeta { color: var(--muted); font-size: 0.75rem; margin-top: 2px; }
+
+  /* Waveform / progress bar */
+  #waveform-bar {
+    display: none;
+    margin-top: 1rem;
+    height: 48px;
+    background: var(--surface2);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+  }
+  #waveform-canvas { width: 100%; height: 100%; display: block; }
+  #selection-overlay {
+    position: absolute;
+    top: 0; bottom: 0;
+    background: rgba(124,106,247,0.25);
+    border-left: 2px solid var(--accent);
+    border-right: 2px solid var(--accent2);
+    pointer-events: none;
+  }
+
+  /* Time inputs */
+  .time-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  .time-group label {
+    display: block;
+    font-size: 0.72rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.4rem;
+  }
+  .time-input-wrap {
+    display: flex;
+    align-items: center;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .time-input-wrap:focus-within { border-color: var(--accent); }
+  .time-input-wrap .icon {
+    padding: 0 10px;
+    font-size: 1rem;
+    color: var(--muted);
+  }
+  .time-input-wrap input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.95rem;
+    padding: 10px 10px 10px 0;
+  }
+  .time-input-wrap input::placeholder { color: var(--border); }
+
+  /* ms display */
+  .ms-display {
+    margin-top: 0.5rem;
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    display: flex;
+    gap: 1rem;
+  }
+  .ms-display span { color: var(--accent2); font-weight: 700; }
+
+  /* Output filename */
+  .out-wrap {
+    display: flex;
+    align-items: center;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .out-wrap:focus-within { border-color: var(--accent); }
+  .out-wrap .pfx {
+    padding: 0 0 0 12px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  .out-wrap input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    padding: 10px 12px;
+  }
+
+  /* Cut button */
+  #cut-btn {
+    width: 100%;
+    padding: 0.85rem;
+    background: linear-gradient(135deg, var(--accent), #9d4edd);
+    border: none;
+    border-radius: var(--radius);
+    color: #fff;
+    font-family: 'Sora', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 0.02em;
+    transition: opacity 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 0.5rem;
+  }
+  #cut-btn:hover { opacity: 0.9; }
+  #cut-btn:active { transform: scale(0.98); }
+  #cut-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Result */
+  #result-card {
+    display: none;
+    background: rgba(52,211,153,0.07);
+    border: 1px solid rgba(52,211,153,0.3);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    margin-top: 1rem;
+  }
+  #result-card .r-title {
+    font-size: 0.78rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--green);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.75rem;
+  }
+  #result-card .r-stats {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .stat { text-align: center; }
+  .stat-val { font-family: 'Space Mono', monospace; font-size: 1rem; font-weight: 700; color: var(--text); }
+  .stat-lbl { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+  #download-btn {
+    width: 100%;
+    padding: 0.7rem;
+    background: var(--green);
+    border: none;
+    border-radius: 8px;
+    color: #0a1a14;
+    font-family: 'Sora', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  #download-btn:hover { opacity: 0.88; }
+
+  /* Error */
+  #error-msg {
+    display: none;
+    background: rgba(248,113,113,0.08);
+    border: 1px solid rgba(248,113,113,0.3);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 0.82rem;
+    color: var(--red);
+    margin-top: 0.75rem;
+  }
+
+  /* CLI box */
+  .cli-box {
+    margin-top: 2rem;
+    background: #0a0a10;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .cli-header {
+    background: var(--surface2);
+    padding: 0.5rem 1rem;
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .cli-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .cli-body {
+    padding: 1rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 1.9;
+    color: #888;
+  }
+  .cli-body .c-green { color: #34d399; }
+  .cli-body .c-purple { color: #c084fc; }
+  .cli-body .c-amber { color: #fbbf24; }
+  .cli-body .c-muted { color: #555; }
+  .cli-body .c-white { color: #e2e2f0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">✂ MP3 Cutter</div>
+    <div class="tagline">Potong audio dengan presisi millisecond</div>
+  </div>
+
+  <!-- Flow Steps -->
+  <div class="flow" id="flow-steps">
+    <div class="step-pill active" id="sp-1">① Load MP3</div>
+    <div class="step-arr">→</div>
+    <div class="step-pill" id="sp-2">② Input Waktu</div>
+    <div class="step-arr">→</div>
+    <div class="step-pill" id="sp-3">③ → ms</div>
+    <div class="step-arr">→</div>
+    <div class="step-pill" id="sp-4">④ Slice</div>
+    <div class="step-arr">→</div>
+    <div class="step-pill" id="sp-5">⑤ Export</div>
+  </div>
+
+  <!-- Step 1: Load -->
+  <div class="card">
+    <div class="card-title">Load MP3</div>
+    <div id="drop-zone">
+      <input type="file" id="file-input" accept="audio/mp3,audio/mpeg,.mp3">
+      <span class="drop-icon">🎵</span>
+      <div class="drop-label">Drop file MP3 di sini atau <span>klik untuk pilih</span></div>
+    </div>
+    <div id="file-info">
+      <div class="fname" id="fi-name"></div>
+      <div class="fmeta" id="fi-meta"></div>
+    </div>
+    <div id="waveform-bar">
+      <canvas id="waveform-canvas"></canvas>
+      <div id="selection-overlay"></div>
+    </div>
+  </div>
+
+  <!-- Step 2+3: Input waktu + ms -->
+  <div class="card">
+    <div class="card-title">Input Waktu → Milliseconds</div>
+    <div class="time-row">
+      <div class="time-group">
+        <label>Waktu Mulai</label>
+        <div class="time-input-wrap">
+          <span class="icon">▶</span>
+          <input type="text" id="start-time" placeholder="0:30" oninput="updateMs()">
+        </div>
+      </div>
+      <div class="time-group">
+        <label>Waktu Akhir</label>
+        <div class="time-input-wrap">
+          <span class="icon">■</span>
+          <input type="text" id="end-time" placeholder="1:45" oninput="updateMs()">
+        </div>
+      </div>
+    </div>
+
+    <div class="ms-display" id="ms-display">
+      Start: <span id="ms-start">—</span> ms &nbsp;|&nbsp;
+      End: <span id="ms-end">—</span> ms &nbsp;|&nbsp;
+      Durasi: <span id="ms-dur">—</span> ms
+    </div>
+  </div>
+
+  <!-- Step 4+5: Output & Cut -->
+  <div class="card">
+    <div class="card-title">Nama File Output</div>
+    <div class="out-wrap">
+      <span class="pfx">💾</span>
+      <input type="text" id="out-name" placeholder="hasil_potongan">
+    </div>
+    <small style="display:block;margin-top:6px;color:var(--muted);font-size:0.72rem">Ekstensi .mp3 ditambahkan otomatis</small>
+  </div>
+
+  <button id="cut-btn" onclick="cutAudio()" disabled>
+    ✂ Potong & Export MP3
+  </button>
+
+  <div id="error-msg"></div>
+
+  <!-- Result -->
+  <div id="result-card">
+    <div class="r-title">✅ Berhasil dipotong!</div>
+    <div class="r-stats">
+      <div class="stat"><div class="stat-val" id="r-dur">—</div><div class="stat-lbl">Durasi</div></div>
+      <div class="stat"><div class="stat-val" id="r-size">—</div><div class="stat-lbl">Ukuran</div></div>
+      <div class="stat"><div class="stat-val" id="r-fmt">MP3</div><div class="stat-lbl">Format</div></div>
+    </div>
+    <button id="download-btn" onclick="downloadResult()">⬇ Download Hasil</button>
+  </div>
+
+  <!-- CLI reference -->
+  <div class="cli-box">
+    <div class="cli-header">
+      <div class="cli-dot" style="background:#f87171"></div>
+      <div class="cli-dot" style="background:#fbbf24"></div>
+      <div class="cli-dot" style="background:#34d399"></div>
+      &nbsp; Terminal — mp3_cutter.py
+    </div>
+    <div class="cli-body">
+      <span class="c-muted"># Install dependency</span><br>
+      <span class="c-green">$</span> <span class="c-white">pip install pydub</span><br><br>
+      <span class="c-muted"># Mode interaktif (tanpa argumen)</span><br>
+      <span class="c-green">$</span> <span class="c-white">python mp3_cutter.py</span><br><br>
+      <span class="c-muted"># Mode CLI langsung</span><br>
+      <span class="c-green">$</span> <span class="c-white">python mp3_cutter.py lagu.mp3 </span><span class="c-amber">1:30 3:00</span><br>
+      <span class="c-green">$</span> <span class="c-white">python mp3_cutter.py lagu.mp3 </span><span class="c-amber">0:30 1:45.500</span><span class="c-purple"> -o intro.mp3</span><br><br>
+      <span class="c-muted"># Format waktu yang didukung:</span><br>
+      <span class="c-muted">#  MM:SS   →  1:30</span><br>
+      <span class="c-muted">#  HH:MM:SS → 0:01:30</span><br>
+      <span class="c-muted">#  Detik   →  90</span><br>
+      <span class="c-muted">#  Detik.ms → 90.500</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let audioBuffer = null;
+let audioFile   = null;
+let resultBlob  = null;
+let audioDurMs  = 0;
+
+const fileInput   = document.getElementById('file-input');
+const dropZone    = document.getElementById('drop-zone');
+const fileInfo    = document.getElementById('file-info');
+const waveBar     = document.getElementById('waveform-bar');
+const canvas      = document.getElementById('waveform-canvas');
+const selOverlay  = document.getElementById('selection-overlay');
+const cutBtn      = document.getElementById('cut-btn');
+
+// Drag & drop
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+function setStep(n) {
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById(`sp-${i}`);
+    el.classList.toggle('active', i <= n);
+  }
+}
+
+function handleFile(file) {
+  if (!file.type.match(/audio\/mp3|audio\/mpeg/)) {
+    showError('File harus berformat MP3!'); return;
+  }
+  audioFile = file;
+  hideError();
+
+  document.getElementById('fi-name').textContent = file.name;
+  document.getElementById('fi-meta').textContent  = `${(file.size/1024).toFixed(1)} KB`;
+  fileInfo.style.display = 'block';
+
+  const outName = file.name.replace(/\.mp3$/i, '');
+  document.getElementById('out-name').value = outName + '_cut';
+
+  // Decode audio untuk waveform
+  const reader = new FileReader();
+  reader.onload = e => {
+    const ac = new AudioContext();
+    ac.decodeAudioData(e.target.result, buf => {
+      audioBuffer = buf;
+      audioDurMs  = Math.round(buf.duration * 1000);
+      document.getElementById('fi-meta').textContent =
+        `${(file.size/1024).toFixed(1)} KB · ${msToStr(audioDurMs)}`;
+      drawWaveform(buf);
+      waveBar.style.display = 'block';
+      cutBtn.disabled = false;
+      setStep(2);
+    });
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function drawWaveform(buf) {
+  const data = buf.getChannelData(0);
+  const W = canvas.offsetWidth || 560;
+  const H = 48;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const step = Math.ceil(data.length / W);
+  ctx.strokeStyle = '#4a4a6a';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x++) {
+    let max = 0;
+    for (let j = 0; j < step; j++) {
+      const v = Math.abs(data[x * step + j] || 0);
+      if (v > max) max = v;
+    }
+    const h = max * H * 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x, (H - h) / 2);
+    ctx.lineTo(x, (H + h) / 2);
+    ctx.stroke();
+  }
+}
+
+function updateSelection() {
+  if (!audioBuffer) return;
+  const startMs = parseTime(document.getElementById('start-time').value);
+  const endMs   = parseTime(document.getElementById('end-time').value);
+  if (startMs === null || endMs === null) { selOverlay.style.display = 'none'; return; }
+  const W = canvas.offsetWidth || 560;
+  const x1 = (startMs / audioDurMs) * W;
+  const x2 = (endMs   / audioDurMs) * W;
+  selOverlay.style.left  = x1 + 'px';
+  selOverlay.style.width = Math.max(0, x2 - x1) + 'px';
+  selOverlay.style.display = 'block';
+}
+
+function parseTime(str) {
+  if (!str || !str.trim()) return null;
+  str = str.trim();
+  if (str.includes(':')) {
+    const parts = str.split(':');
+    let h = 0, m = 0, s = 0;
+    if (parts.length === 2) { [m, s] = parts; }
+    else { [h, m, s] = parts; }
+    const sp = String(s).split('.');
+    const ms = sp.length > 1 ? parseInt(sp[1].padEnd(3,'0').slice(0,3)) : 0;
+    return (parseInt(h)*3600 + parseInt(m)*60 + parseInt(sp[0]))*1000 + ms;
+  } else {
+    const sp = str.split('.');
+    const ms = sp.length > 1 ? parseInt(sp[1].padEnd(3,'0').slice(0,3)) : 0;
+    return parseInt(sp[0])*1000 + ms;
+  }
+}
+
+function msToStr(ms) {
+  if (ms === null || isNaN(ms)) return '—';
+  const mil = ms % 1000;
+  const s   = Math.floor(ms/1000) % 60;
+  const m   = Math.floor(ms/60000) % 60;
+  const h   = Math.floor(ms/3600000);
+  return `${h ? h+':' : ''}${String(m).padStart(h?2:1,'0')}:${String(s).padStart(2,'0')}.${String(mil).padStart(3,'0')}`;
+}
+
+function updateMs() {
+  const startMs = parseTime(document.getElementById('start-time').value);
+  const endMs   = parseTime(document.getElementById('end-time').value);
+  document.getElementById('ms-start').textContent = startMs !== null ? startMs.toLocaleString() : '—';
+  document.getElementById('ms-end').textContent   = endMs   !== null ? endMs.toLocaleString()   : '—';
+  const dur = (startMs !== null && endMs !== null) ? endMs - startMs : null;
+  document.getElementById('ms-dur').textContent   = dur !== null ? dur.toLocaleString() : '—';
+  updateSelection();
+  if (startMs !== null && endMs !== null) setStep(3);
+}
+
+async function cutAudio() {
+  hideError();
+  const startMs = parseTime(document.getElementById('start-time').value);
+  const endMs   = parseTime(document.getElementById('end-time').value);
+
+  if (!audioBuffer) { showError('Pilih file MP3 terlebih dahulu!'); return; }
+  if (startMs === null) { showError('Masukkan waktu mulai yang valid!'); return; }
+  if (endMs === null)   { showError('Masukkan waktu akhir yang valid!'); return; }
+  if (startMs >= endMs) { showError('Waktu mulai harus lebih kecil dari waktu akhir!'); return; }
+  if (startMs < 0)      { showError('Waktu mulai tidak boleh negatif!'); return; }
+
+  setStep(4);
+  cutBtn.disabled = true;
+  cutBtn.textContent = '⏳ Memproses...';
+
+  try {
+    // Slice AudioBuffer
+    const startSample = Math.floor(startMs / 1000 * audioBuffer.sampleRate);
+    const endSample   = Math.min(Math.floor(endMs / 1000 * audioBuffer.sampleRate), audioBuffer.length);
+    const durSamples  = endSample - startSample;
+
+    const ac     = new AudioContext({ sampleRate: audioBuffer.sampleRate });
+    const sliced = ac.createBuffer(audioBuffer.numberOfChannels, durSamples, audioBuffer.sampleRate);
+    for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
+      sliced.getChannelData(ch).set(audioBuffer.getChannelData(ch).slice(startSample, endSample));
+    }
+
+    // Encode ke WAV (browser native) → download
+    const wav   = audioBufferToWav(sliced);
+    resultBlob  = new Blob([wav], { type: 'audio/wav' });
+    const durMs = endMs - startMs;
+
+    document.getElementById('r-dur').textContent  = msToStr(durMs);
+    document.getElementById('r-size').textContent = (resultBlob.size / 1024).toFixed(1) + ' KB';
+    document.getElementById('r-fmt').textContent  = 'WAV';
+    document.getElementById('result-card').style.display = 'block';
+
+    setStep(5);
+  } catch(e) {
+    showError('Terjadi kesalahan: ' + e.message);
+  } finally {
+    cutBtn.disabled = false;
+    cutBtn.innerHTML = '✂ Potong & Export MP3';
+  }
+}
+
+function downloadResult() {
+  if (!resultBlob) return;
+  const name = (document.getElementById('out-name').value.trim() || 'hasil') + '.wav';
+  const url  = URL.createObjectURL(resultBlob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = '⚠ ' + msg;
+  el.style.display = 'block';
+}
+function hideError() {
+  document.getElementById('error-msg').style.display = 'none';
+  document.getElementById('result-card').style.display = 'none';
+}
+
+// Simple WAV encoder
+function audioBufferToWav(buf) {
+  const numCh  = buf.numberOfChannels;
+  const sr     = buf.sampleRate;
+  const len    = buf.length;
+  const bps    = 2; // 16-bit
+  const byteLen = 44 + len * numCh * bps;
+  const ab     = new ArrayBuffer(byteLen);
+  const dv     = new DataView(ab);
+  let p = 0;
+  const str = s => { for (let i=0;i<s.length;i++) dv.setUint8(p++, s.charCodeAt(i)); };
+  const u32 = v => { dv.setUint32(p, v, true); p+=4; };
+  const u16 = v => { dv.setUint16(p, v, true); p+=2; };
+  str('RIFF'); u32(byteLen - 8); str('WAVE');
+  str('fmt '); u32(16); u16(1); u16(numCh); u32(sr); u32(sr*numCh*bps); u16(numCh*bps); u16(16);
+  str('data'); u32(len * numCh * bps);
+  const channels = [];
+  for (let c = 0; c < numCh; c++) channels.push(buf.getChannelData(c));
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < numCh; c++) {
+      const s = Math.max(-1, Math.min(1, channels[c][i]));
+      dv.setInt16(p, s < 0 ? s*0x8000 : s*0x7FFF, true); p+=2;
+    }
+  }
+  return ab;
+}
+</script>
+</body>
+</html>
